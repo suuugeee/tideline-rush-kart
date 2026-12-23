@@ -4,9 +4,9 @@
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/suuugeee/tideline-rush-kart/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/suuugeee/tideline-rush-kart/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
-**Tideline Rush** is an original, offline coastal kart racer set on the luminous Lumen Loop. Race eight distinctive karts through a lantern-lit bend, a glass garden and a moon-pool chicane; drift for a snap boost, collect three original prism items, then cross the checkered tide gate first.
+**Tideline Rush** is an original, offline 3D chase-camera coastal kart racer set on the sunset-lit Lumen Loop. Race eight distinct karts off the checkered Tide Gate grid through the Lantern Bend, Glass Garden crystal S-curves, the secret Moon Pool sandbar shortcut, and the elevated Low Tide Bridge. Drift for 3-tier mini-turbos, hit boost chevrons, grab floating prisms for comeback items (Sunspark, Pearl Veil, Wake Mine, Riptide Dart, Tidal Surge), spin out rivals cleanly, and cross the finish arch first.
 
-**Controls:** Arrow keys or WASD to steer and throttle; Space to drift; X or the item panel to use a pickup. Hold and drag on the track with the mouse to drive and steer.
+**Controls:** Arrow keys or WASD to drive and steer; Space (or Shift) to hop and drift; X (or E / clicking the item slot) to use a pickup; Enter to start; R to restart. Hold and drag on the canvas with the mouse to drive and steer.
 
 ## Run it
 

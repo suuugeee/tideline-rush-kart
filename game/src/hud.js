@@ -1,111 +1,132 @@
-import { LAPS_TO_WIN, landmarkFractions, nearestLandmark, track } from "./track.js";
-import { displayLap, playerPlace, standings } from "./race.js";
-import { drawMiniMap } from "./draw.js";
+// 更新四角紧凑 HUD、道具图标 SVG、小地图与标题/冲线轻量横幅。
+
+import { TRACK_CONFIG } from "./constants.js";
+import { displayLap, playerKart, playerPlace } from "./physics.js";
+import { landmarkAt, track } from "./track.js";
+import { drawMiniMap } from "./renderer.js";
 
 const byId = (id) => document.getElementById(id);
+
 const el = {
-  status: byId("raceStatus"), lap: byId("lapCounter"), lapProgress: byId("lapProgress"),
-  position: byId("positionCounter"), positionDelta: byId("positionDelta"), timer: byId("raceTimer"),
-  bestLap: byId("bestLap"), raceProgress: byId("raceProgress"), speed: byId("speedValue"),
-  speedArc: byId("speedArc"), powerBar: byId("powerBar"), powerLabel: byId("powerLabel"),
-  itemCard: byId("itemCard"), itemName: byId("itemName"), itemHint: byId("itemHint"),
-  itemCount: byId("itemCount"), itemArt: document.querySelector(".item-art"),
-  driftCharge: byId("driftCharge"), driftLabel: byId("driftLabel"), readyCard: byId("readyCard"),
-  countdownCard: byId("countdownCard"), countdownWord: byId("countdownWord"), finishCard: byId("finishCard"),
-  finishTitle: byId("finishTitle"), finishMessage: byId("finishMessage"), finishPlace: byId("finishPlace"),
-  finishTime: byId("finishTime"), miniMap: byId("miniMap"), courseNote: byId("courseNote"), toast: byId("toast"),
+  status: byId("raceStatus"),
+  lap: byId("lapCounter"),
+  lapProgress: byId("lapProgress"),
+  position: byId("positionCounter"),
+  positionSuffix: byId("positionSuffix"),
+  timer: byId("raceTimer"),
+  bestLap: byId("bestLap"),
+  landmark: byId("landmarkName"),
+  speed: byId("speedValue"),
+  speedArc: byId("speedArc"),
+  driftFill: byId("driftFill"),
+  driftLabel: byId("driftLabel"),
+  itemCard: byId("itemCard"),
+  itemIcon: byId("itemIcon"),
+  itemName: byId("itemName"),
+  itemHint: byId("itemHint"),
+  readyBanner: byId("readyBanner"),
+  countdownCard: byId("countdownCard"),
+  countdownWord: byId("countdownWord"),
+  finishBanner: byId("finishBanner"),
+  finishTitle: byId("finishTitle"),
+  finishPlace: byId("finishPlace"),
+  finishTime: byId("finishTime"),
+  finishBest: byId("finishBest"),
+  soundButton: byId("soundButton"),
+  toast: byId("toast"),
 };
 
-function formatTime(time, decimals = true) {
-  const safe = Math.max(0, time);
-  const minutes = Math.floor(safe / 60);
-  const seconds = Math.floor(safe % 60);
-  const centiseconds = Math.floor((safe % 1) * 100);
-  const base = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
-  return decimals ? base + "<span>." + String(centiseconds).padStart(2, "0") + "</span>" : base;
-}
+const ITEM_SVGS = {
+  none: `<svg viewBox="0 0 40 40"><polygon points="20,4 34,20 20,36 6,20" fill="none" stroke="rgba(162,216,214,0.45)" stroke-width="2" stroke-dasharray="3 3"/><text x="20" y="25" text-anchor="middle" fill="rgba(162,216,214,0.55)" font-size="14" font-weight="900">?</text></svg>`,
+  boost: `<svg viewBox="0 0 40 40"><polygon points="20,4 33,21 23,21 27,36 9,18 19,18" fill="#ffc86b" stroke="#fff4cf" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+  shield: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="rgba(108,238,255,0.28)" stroke="#6ceeff" stroke-width="2.5"/><path d="M13 15a9 9 0 0 1 11-3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`,
+  mine: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#ff705d" stroke="#ffe082" stroke-width="2"/><path d="M20 5v6M20 29v6M5 20h6M29 20h6M9 9l4 4M27 27l4 4M31 9l-4 4M13 27l-4 4" stroke="#ffe082" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  dart: `<svg viewBox="0 0 40 40"><polygon points="20,4 32,31 20,25 8,31" fill="#ff8f5c" stroke="#d9fbff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="20" cy="18" r="3" fill="#fff"/></svg>`,
+  surge: `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" fill="rgba(102,255,208,0.2)" stroke="#66ffd0" stroke-width="2"/><polygon points="20,7 30,21 22,21 25,33 11,19 19,19" fill="#ffd470" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
+};
 
-function updateCourseNote(race) {
-  const landmark = nearestLandmark(race.karts[0].progress);
-  const index = landmarkFractions.indexOf(landmark);
-  if (race.lastLandmark === index) return;
-  race.lastLandmark = index;
-  el.courseNote.querySelector(".note-index b").textContent = String(index + 1).padStart(2, "0");
-  el.courseNote.querySelector("strong").textContent = landmark.name;
-  el.courseNote.querySelector("span:last-child").textContent = landmark.note;
-}
-
-function updateItem(race) {
-  const item = race.playerItem;
-  if (item) {
-    el.itemName.textContent = item.name;
-    el.itemHint.textContent = item.hint;
-    el.itemCard.classList.add("has-item");
-    el.itemCard.classList.remove("no-item");
-    el.itemArt.style.borderColor = item.tint;
-  } else {
-    el.itemName.textContent = "NO ITEM";
-    el.itemHint.textContent = race.phase === "ready" ? "PRISMS WAIT ON THE COURSE" : "DRIVE THROUGH A PRISM";
-    el.itemCard.classList.remove("has-item");
-    el.itemCard.classList.add("no-item");
-    el.itemArt.style.borderColor = "";
-  }
-  el.itemCount.textContent = String(race.itemsCollected).padStart(2, "0");
-}
-
-function updateFinishCard(race) {
-  if (race.phase !== "finished") return;
-  const won = race.finishPlace === 1;
-  el.finishTitle.innerHTML = won ? "FIRST<br><span>TO THE LIGHT.</span>" : "STILL<br><span>ON THE TIDE.</span>";
-  el.finishMessage.textContent = won ? "A clean run around the Lumen Loop." : "The coast is calling. Take another line.";
-  el.finishPlace.innerHTML = String(race.finishPlace).padStart(2, "0") + " <i>/ 08</i>";
-  el.finishTime.innerHTML = formatTime(race.finishTime);
+function formatClock(seconds) {
+  const safe = Math.max(0, seconds);
+  const m = Math.floor(safe / 60);
+  const s = Math.floor(safe % 60);
+  const cs = Math.floor((safe % 1) * 100);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
 export function bindHudActions(callbacks) {
   byId("startButton").addEventListener("click", callbacks.start);
   byId("restartButton").addEventListener("click", callbacks.restart);
   el.itemCard.addEventListener("click", callbacks.useItem);
-  byId("soundButton").addEventListener("click", callbacks.toggleSound);
+  el.soundButton.addEventListener("click", callbacks.toggleSound);
 }
 
 export function showToast(message) {
   el.toast.textContent = message;
   el.toast.classList.add("show");
-  window.clearTimeout(showToast.timeout);
-  showToast.timeout = window.setTimeout(() => el.toast.classList.remove("show"), 1400);
+  window.clearTimeout(showToast.timer);
+  showToast.timer = window.setTimeout(() => el.toast.classList.remove("show"), 1350);
 }
 
-export function updateHud(race, minimapContext, soundEnabled) {
-  const player = race.karts[0];
+export function updateHud(race, minimapCtx, soundEnabled) {
+  const player = playerKart(race);
   const place = playerPlace(race);
   const lap = displayLap(race);
-  const lapDistance = ((player.progress % track.length) + track.length) % track.length;
-  const progress = Math.max(0, player.progress) / (track.length * LAPS_TO_WIN) * 100;
-  el.lap.innerHTML = String(lap).padStart(2, "0") + "<span> / 03</span>";
-  el.lapProgress.style.width = Math.min(100, lapDistance / track.length * 100) + "%";
-  el.position.innerHTML = "P<span>" + String(place).padStart(2, "0") + "</span>";
-  el.positionDelta.textContent = race.phase === "ready" ? "POLE START" : place === 1 ? "CLEAN AIR" : (place - 1) + " KARTS AHEAD";
-  el.timer.innerHTML = formatTime(race.raceTime);
-  el.bestLap.textContent = race.bestLap === null ? "BEST —:——" : "BEST " + formatTime(race.bestLap, false);
-  el.raceProgress.style.width = Math.min(100, progress) + "%";
-  el.speed.textContent = String(Math.round(player.speed * .39)).padStart(3, "0");
-  const speedFraction = Math.min(1, player.speed / (player.boost > 0 ? 460 : 360));
-  el.speedArc.style.strokeDasharray = speedFraction * 247 + " 327";
-  el.powerBar.style.width = speedFraction * 100 + "%";
-  el.powerLabel.textContent = player.boost > 0 ? "BOOST" : player.speed > 230 ? "PUSH" : player.speed > 30 ? "ROLL" : "IDLE";
-  el.driftCharge.style.width = player.drift * 100 + "%";
-  el.driftLabel.textContent = player.drift > .72 ? "GOLD" : player.drift > .1 ? "HOLD" : "READY";
-  updateItem(race);
-  updateCourseNote(race);
-  el.readyCard.classList.toggle("is-hidden", race.phase !== "ready");
+  const totalLen = Math.max(1, race.karts.length);
+  const lm = race.phase === "ready" || race.phase === "countdown" ? { name: "TIDE GATE" } : landmarkAt(player.z);
+
+  el.lap.innerHTML = `${String(lap).padStart(2, "0")}<span> / ${String(TRACK_CONFIG.lapsToWin).padStart(2, "0")}</span>`;
+  el.lapProgress.style.width = `${Math.min(100, Math.max(0, (player.totalProgress % track.length) / track.length) * 100)}%`;
+  el.position.textContent = `P${place}`;
+  el.positionSuffix.textContent = `/ ${totalLen}`;
+  el.timer.textContent = formatClock(race.raceTime);
+  el.bestLap.textContent = race.bestLap === null ? "BEST --:--.--" : `BEST ${formatClock(race.bestLap)}`;
+  el.landmark.textContent = lm.name;
+
+  const kmh = race.phase === "finished" ? 0 : Math.round(player.speed * 0.132);
+  el.speed.textContent = String(kmh).padStart(3, "0");
+  const speedFrac = Math.min(1, kmh / 285);
+  el.speedArc.style.strokeDasharray = `${(speedFrac * 247).toFixed(1)} 327`;
+  el.speedArc.style.stroke = player.boostTimer > 0 ? "#ffd166" : "#38f2be";
+
+  const driftPct = Math.min(100, (player.driftCharge / 1.35) * 100);
+  el.driftFill.style.width = `${driftPct}%`;
+  const driftColors = ["#526f7a", "#6bf7ff", "#ffd258", "#ff5c8f"];
+  el.driftFill.style.background = driftColors[player.driftTier] || driftColors[0];
+  el.driftLabel.textContent = player.driftTier === 3 ? "ULTRA" : player.driftTier === 2 ? "GOLD" : player.driftTier === 1 ? "BLUE" : "DRIFT";
+
+  const item = race.karts[0].heldItem;
+  if (item) {
+    el.itemCard.classList.add("has-item");
+    el.itemCard.classList.remove("no-item");
+    el.itemIcon.innerHTML = ITEM_SVGS[item.kind] || ITEM_SVGS.none;
+    el.itemName.textContent = item.name;
+    el.itemHint.textContent = item.hint;
+    el.itemCard.style.borderColor = item.tint;
+  } else {
+    el.itemCard.classList.remove("has-item");
+    el.itemCard.classList.add("no-item");
+    el.itemIcon.innerHTML = ITEM_SVGS.none;
+    el.itemName.textContent = "PRISM SLOT";
+    el.itemHint.textContent = race.phase === "ready" ? "AHEAD ON TRACK" : "HIT A PRISM";
+    el.itemCard.style.borderColor = "";
+  }
+
+  el.readyBanner.classList.toggle("is-hidden", race.phase !== "ready");
   el.countdownCard.classList.toggle("is-hidden", race.phase !== "countdown");
-  el.finishCard.classList.toggle("is-hidden", race.phase !== "finished");
-  el.countdownWord.textContent = race.countdown > 0 ? String(Math.ceil(race.countdown)) : "GO!";
+  el.finishBanner.classList.toggle("is-hidden", race.phase !== "finished");
+
+  if (race.phase === "countdown") {
+    el.countdownWord.textContent = race.countdown > 0 ? String(Math.ceil(race.countdown)) : "GO!";
+  }
+  if (race.phase === "finished") {
+    const won = race.finishPlace === 1;
+    el.finishTitle.textContent = won ? "FIRST TO THE LIGHT!" : `FINISHED P${race.finishPlace}`;
+    el.finishPlace.textContent = `${String(race.finishPlace).padStart(2, "0")} / ${String(totalLen).padStart(2, "0")}`;
+    el.finishTime.textContent = formatClock(race.finishTime);
+    el.finishBest.textContent = race.bestLap ? formatClock(race.bestLap) : "--:--.--";
+  }
+
   el.status.textContent = race.phase === "ready" ? "GRID OPEN" : race.phase === "countdown" ? "LIGHTS ON" : race.phase === "finished" ? "CHECKERED FLAG" : "RACE LIVE";
-  el.status.style.color = race.phase === "finished" ? "#ffc879" : race.phase === "racing" ? "#74f4c5" : "";
-  updateFinishCard(race);
-  drawMiniMap(minimapContext, race);
-  byId("soundButton").innerHTML = "SOUND <b>" + (soundEnabled ? "ON" : "OFF") + "</b>";
-  byId("soundButton").style.color = soundEnabled ? "" : "#ff9b86";
+  el.soundButton.innerHTML = `SFX <b>${soundEnabled ? "ON" : "OFF"}</b>`;
+  drawMiniMap(minimapCtx, race);
 }

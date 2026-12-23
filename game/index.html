@@ -3,52 +3,119 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#071a27">
-    <meta name="description" content="Tideline Rush: a luminous coastal kart sprint on the Lumen Loop.">
+    <meta name="theme-color" content="#0d2240">
+    <meta name="description" content="Tideline Rush: an original coastal 3D chase-cam kart racer on the Lumen Loop.">
     <title>Tideline Rush · Lumen Loop</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <main class="game-shell">
-      <canvas id="track" aria-label="Tideline Rush coastal kart race"></canvas>
-      <div class="grain" aria-hidden="true"></div>
+      <canvas id="track" aria-label="Tideline Rush 3D coastal kart race"></canvas>
+
       <header class="race-topline">
-        <a class="brand" href="#" aria-label="Tideline Rush home">
+        <div class="brand">
           <span class="brand-mark"><i></i><i></i><i></i></span>
-          <span class="brand-name">TIDELINE<span>RUSH</span></span><span class="brand-separator"></span>
-          <span class="event-label">LUMEN LOOP <small>·</small> NIGHT SPRINT</span>
-        </a>
-        <div class="top-status"><span class="live-dot"></span><span id="raceStatus">GRID OPEN</span><span class="status-divider"></span><span class="round-label">COASTAL SERIES <b>01 / 04</b></span></div>
+          <span class="brand-name">TIDELINE<span>RUSH</span></span>
+          <span class="brand-sep"></span>
+          <span class="event-label" id="landmarkName">TIDE GATE</span>
+        </div>
+        <div class="top-status">
+          <span class="live-dot"></span>
+          <span id="raceStatus">GRID OPEN</span>
+          <span class="brand-sep"></span>
+          <button id="soundButton" type="button" aria-label="Toggle sound">SFX <b>ON</b></button>
+        </div>
       </header>
-      <section class="race-hud" aria-label="Race status">
-        <div class="hud-tile lap-tile"><span class="tile-kicker">LAP</span><strong id="lapCounter">01<span> / 03</span></strong><div class="lap-progress"><i id="lapProgress"></i></div></div>
-        <div class="hud-tile position-tile"><span class="tile-kicker">POSITION</span><strong id="positionCounter">P<span>01</span></strong><em id="positionDelta">POLE START</em></div>
-        <div class="hud-tile timer-tile"><span class="tile-kicker">RACE TIME</span><strong id="raceTimer">00:00<span>.00</span></strong><em id="bestLap">BEST —:——</em></div>
-        <div class="race-progress"><span>START</span><i><b id="raceProgress"></b></i><span>FINISH</span></div>
+
+      <section class="corner-tl" aria-label="Race telemetry">
+        <div class="stat-pill">
+          <small>LAP</small>
+          <strong id="lapCounter">01<span> / 03</span></strong>
+          <div class="mini-bar"><i id="lapProgress"></i></div>
+        </div>
+        <div class="stat-pill pos-pill">
+          <small>POS</small>
+          <div class="pos-row"><strong id="positionCounter">P1</strong><span id="positionSuffix">/ 8</span></div>
+        </div>
+        <div class="stat-pill time-pill">
+          <small>TIME</small>
+          <strong id="raceTimer">00:00.00</strong>
+          <em id="bestLap">BEST --:--.--</em>
+        </div>
       </section>
-      <aside class="course-note" id="courseNote"><span class="note-index">COURSE NOTE <b>04</b></span><strong>THE LANTERN BEND</strong><span>Hold the inside. The tide wall gets close.</span></aside>
-      <div class="mini-map-card"><div class="map-heading"><span>COURSE MAP</span><b>2.84 KM</b></div><canvas id="miniMap" width="220" height="154" aria-label="Mini map"></canvas><div class="map-footer"><span><i class="map-you"></i> YOU</span><span><i class="map-rivals"></i> RIVALS</span><b>LUMEN LOOP</b></div></div>
-      <div class="speed-card" aria-label="Speed"><div class="speed-ring"><svg viewBox="0 0 124 124" aria-hidden="true"><circle class="speed-track" cx="62" cy="62" r="52"/><circle id="speedArc" class="speed-arc" cx="62" cy="62" r="52"/></svg><div class="speed-reading"><strong id="speedValue">000</strong><span>KM/H</span></div></div><div class="speed-label"><span>POWER</span><div><i id="powerBar"></i></div><b id="powerLabel">IDLE</b></div></div>
-      <button id="itemCard" class="item-card no-item" type="button" aria-label="Use held item">
-        <span class="item-slot-label">PIT PICKUP <b id="itemCount">0</b></span><span class="item-art"><i></i><i></i><i></i></span>
-        <span class="item-copy"><b id="itemName">NO ITEM</b><small id="itemHint">DRIVE THROUGH A PRISM</small></span><span class="item-action">X <b>USE</b></span>
+
+      <button id="itemCard" class="item-slot no-item" type="button" aria-label="Use held item">
+        <span class="item-icon" id="itemIcon"></span>
+        <span class="item-meta">
+          <small>ITEM · <kbd>X</kbd></small>
+          <b id="itemName">PRISM SLOT</b>
+          <em id="itemHint">AHEAD ON TRACK</em>
+        </span>
       </button>
-      <div class="drift-meter"><span>DRIFT CHARGE</span><div><i id="driftCharge"></i></div><b id="driftLabel">READY</b></div>
-      <section class="ready-card" id="readyCard">
-        <div class="ready-eyebrow"><span class="spark-dot"></span> TONIGHT · LOW TIDE</div><h1>CHASE THE<br><span>GLOW.</span></h1>
-        <p>One island. Three laps. The fast line is yours to find.</p>
-        <div class="ready-stats"><div><small>FIELD</small><b>08 KARTS</b></div><div><small>CONDITIONS</small><b>WET / FAST</b></div><div><small>PRIZE</small><b>THE LANTERN</b></div></div>
-        <button class="start-button" id="startButton" type="button"><span>START RACE</span><b>↗</b></button>
-        <div class="ready-foot"><span>ARROWS / WASD</span><span>DRIFT <b>SPACE</b></span><span>ITEM <b>X</b></span></div>
+
+      <section class="ready-banner" id="readyBanner">
+        <div class="ready-text">
+          <span class="eyebrow">SUNSET COAST · 8 KARTS · 3 LAPS</span>
+          <h1>TIDELINE <span>RUSH</span></h1>
+        </div>
+        <button class="cta-btn" id="startButton" type="button">
+          <span>START RACE</span>
+          <b>↗</b>
+        </button>
       </section>
-      <section class="countdown-card is-hidden" id="countdownCard" aria-live="polite"><span id="countdownWord">READY</span><small>LIGHTS ON THE LAGOON</small></section>
-      <section class="finish-card is-hidden" id="finishCard" aria-live="polite">
-        <div class="finish-kicker"><span>RACE COMPLETE</span><b>◆</b></div><h2 id="finishTitle">FIRST<br><span>TO THE LIGHT.</span></h2><p id="finishMessage">A clean run around the Lumen Loop.</p>
-        <div class="finish-result"><div><small>FINAL PLACE</small><strong id="finishPlace">01 <i>/ 08</i></strong></div><div><small>TOTAL TIME</small><strong id="finishTime">00:00.00</strong></div></div>
-        <button class="start-button" id="restartButton" type="button"><span>RACE AGAIN</span><b>↻</b></button><div class="finish-signature">TIDELINE RUSH <span>·</span> LUMEN LOOP</div>
+
+      <section class="countdown-card is-hidden" id="countdownCard" aria-live="polite">
+        <span id="countdownWord">3</span>
       </section>
-      <footer class="control-strip"><span class="controls-live"><i></i><b>DRIVER INPUT</b></span><span><kbd>↑</kbd><kbd>W</kbd> THROTTLE</span><span><kbd>←</kbd><kbd>A</kbd> <kbd>→</kbd><kbd>D</kbd> STEER</span><span><kbd>SPACE</kbd> DRIFT</span><span><kbd>X</kbd> ITEM</span><span class="mouse-hint"><span class="mouse-icon">◉</span> HOLD + DRAG TO DRIVE</span><button id="soundButton" type="button" aria-label="Toggle sound">SOUND <b>ON</b></button></footer>
+
+      <section class="finish-banner is-hidden" id="finishBanner" aria-live="polite">
+        <div class="finish-head">
+          <span class="eyebrow">CHECKERED FLAG · LUMEN LOOP</span>
+          <h2 id="finishTitle">FIRST TO THE LIGHT!</h2>
+        </div>
+        <div class="finish-metrics">
+          <div><small>PLACE</small><strong id="finishPlace">01 / 08</strong></div>
+          <div><small>TOTAL TIME</small><strong id="finishTime">00:00.00</strong></div>
+          <div><small>BEST LAP</small><strong id="finishBest">--:--.--</strong></div>
+        </div>
+        <button class="cta-btn gold-btn" id="restartButton" type="button">
+          <span>RACE AGAIN</span>
+          <b>↻</b>
+        </button>
+      </section>
+
+      <aside class="minimap-card">
+        <div class="map-head"><span>LUMEN LOOP</span><small><i></i> SHORTCUT</small></div>
+        <canvas id="miniMap" width="210" height="128" aria-label="Track minimap"></canvas>
+      </aside>
+
+      <aside class="speed-card" aria-label="Speedometer">
+        <div class="speed-ring">
+          <svg viewBox="0 0 124 124" aria-hidden="true">
+            <circle class="ring-bg" cx="62" cy="62" r="52"/>
+            <circle class="ring-fg" id="speedArc" cx="62" cy="62" r="52"/>
+          </svg>
+          <div class="speed-val">
+            <strong id="speedValue">000</strong>
+            <span>KM/H</span>
+          </div>
+        </div>
+        <div class="drift-row">
+          <span id="driftLabel">DRIFT</span>
+          <div><i id="driftFill"></i></div>
+        </div>
+      </aside>
+
+      <footer class="control-strip">
+        <span><kbd>↑</kbd><kbd>W</kbd> GAS</span>
+        <span><kbd>←</kbd><kbd>→</kbd> STEER</span>
+        <span><kbd>SPACE</kbd> DRIFT</span>
+        <span><kbd>X</kbd> ITEM</span>
+        <span class="sep">·</span>
+        <span>DRAG MOUSE TO DRIVE</span>
+      </footer>
+
       <div class="toast" id="toast" role="status"></div>
     </main>
     <script type="module" src="./src/main.js"></script>
