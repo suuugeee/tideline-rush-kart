@@ -121,6 +121,8 @@ function buildElevationProfile(count) {
 function buildSegmentProps(index, count, theme, hasShortcut, isBridge) {
   const props = [];
   const f = index / count;
+  const shortcutStart = Math.round(count * 0.51);
+  const shortcutEnd = Math.round(count * 0.66);
   if (index === 0) {
     props.push({ type: "startGate", offset: 0, scale: 1 });
   } else if (index === Math.round(count * 0.30)) {
@@ -129,8 +131,12 @@ function buildSegmentProps(index, count, theme, hasShortcut, isBridge) {
     props.push({ type: "banner", offset: 0, scale: 1, text: "MOON POOL" });
   }
 
+  if (index === shortcutStart) props.push({ type: "shortcutGate", offset: -1.48, scale: 1 });
+  if (hasShortcut && index % 5 === 2) props.push({ type: "shortcutArrow", offset: -1.5, scale: 1 });
+  if (index === shortcutEnd) props.push({ type: "shortcutRamp", offset: -1.52, scale: 1 });
+
   // 右侧灯塔置于拱门外侧，起跑视野与终点视野都能清晰入镜。
-  if (index === 12) props.push({ type: "lighthouse", offset: 2.05, scale: 1.45 });
+  if (index === 12) props.push({ type: "lighthouse", offset: 1.4, scale: 1.15 });
   if (index === Math.round(count * 0.91)) props.push({ type: "lighthouse", offset: -2.4, scale: 1.35 });
 
   if (index % 7 === 3 && !isBridge) {
@@ -193,6 +199,7 @@ function createTrack() {
 
   // 四组横向展开的浮空棱晶道具排，从起跑线即可清晰看到第一排。
   const prismRows = [14, 62, 114, 166, 208];
+  const prismItemIds = ["sunspark", "pearlVeil", "wakeMine", "riptideDart", "tidalSurge"];
   const prisms = [];
   prismRows.forEach((segIdx, rowIdx) => {
     const offsets = rowIdx === 0 ? [-0.55, 0, 0.55] : [-0.58, -0.19, 0.19, 0.58];
@@ -201,6 +208,7 @@ function createTrack() {
         id: `prism-${rowIdx}-${colIdx}`,
         z: segIdx * segLen,
         lane,
+        itemId: prismItemIds[(rowIdx * 3 + colIdx) % prismItemIds.length],
         readyAt: 0,
         phase: rowIdx * 0.9 + colIdx * 1.15,
       });
@@ -222,8 +230,8 @@ function createTrack() {
       theme,
       isBridge,
       hasShortcut,
-      shortcutLaneMin: hasShortcut ? -2.18 : 0,
-      shortcutLaneMax: hasShortcut ? -0.92 : 0,
+      shortcutLaneMin: hasShortcut ? -2.45 : 0,
+      shortcutLaneMax: hasShortcut ? -1.02 : 0,
       boost,
       skids: [],
       props: buildSegmentProps(i, count, theme, hasShortcut, isBridge),

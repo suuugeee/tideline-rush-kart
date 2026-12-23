@@ -33,23 +33,23 @@ export function updateCamera(camera, race, dt) {
     targetZ = wrapZ(-targetBack);
     targetFov = 78;
   } else if (race.phase === "countdown") {
-    targetBack = 3200 - (3 - Math.min(3, race.countdown)) * 300;
-    targetHeight = 1420;
+    targetBack = 5200 - (3 - Math.min(3, race.countdown)) * 220;
+    targetHeight = 1600;
     targetX = player.x * 0.4;
     targetZ = wrapZ(player.z - targetBack);
     targetFov = 85;
   } else if (race.phase === "finished") {
-    // 冲线后拉远展示整座拱门、彩带与主角冠军车。
-    targetBack = 3850;
-    targetHeight = 1620;
+    // 冲线后拉远收进追兵与终点拱门，冠军车由前景镜头单独突出。
+    targetBack = 12000;
+    targetHeight = 1960;
     targetX = player.x * 0.25;
     targetZ = wrapZ(player.z - targetBack);
-    targetFov = 84;
+    targetFov = 82;
   } else {
     const boosting = player.boostTimer > 0;
     targetFov = boosting ? TRACK_CONFIG.boostFov : TRACK_CONFIG.fieldOfView + Math.min(4, player.speed / 500);
-    targetBack = boosting ? 2220 : TRACK_CONFIG.cameraBack;
-    targetHeight = boosting ? 1160 : TRACK_CONFIG.cameraHeight;
+    targetBack = boosting ? 4500 : TRACK_CONFIG.cameraBack;
+    targetHeight = boosting ? 1450 : TRACK_CONFIG.cameraHeight;
     targetX = player.x * 0.72 + player.driftAngle * 0.22;
     targetZ = wrapZ(player.z - targetBack);
     targetTilt = -player.driftAngle * 0.04;

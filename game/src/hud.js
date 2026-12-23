@@ -4,6 +4,7 @@ import { TRACK_CONFIG } from "./constants.js";
 import { displayLap, playerKart, playerPlace } from "./physics.js";
 import { landmarkAt, track } from "./track.js";
 import { drawMiniMap } from "./renderer.js";
+import { getBestSectorTimes, getRacePaceSummary, getSectorSplitReadout } from "./race-telemetry.js";
 
 const byId = (id) => document.getElementById(id);
 
@@ -11,6 +12,8 @@ const el = {
   status: byId("raceStatus"),
   lap: byId("lapCounter"),
   lapProgress: byId("lapProgress"),
+  splitLabel: byId("splitLabel"),
+  splitValue: byId("splitValue"),
   position: byId("positionCounter"),
   positionSuffix: byId("positionSuffix"),
   timer: byId("raceTimer"),
@@ -29,6 +32,7 @@ const el = {
   countdownWord: byId("countdownWord"),
   finishBanner: byId("finishBanner"),
   finishTitle: byId("finishTitle"),
+  finishSplitSummary: byId("finishSplitSummary"),
   finishPlace: byId("finishPlace"),
   finishTime: byId("finishTime"),
   finishBest: byId("finishBest"),
@@ -76,7 +80,11 @@ export function updateHud(race, minimapCtx, soundEnabled) {
 
   el.lap.innerHTML = `${String(lap).padStart(2, "0")}<span> / ${String(TRACK_CONFIG.lapsToWin).padStart(2, "0")}</span>`;
   el.lapProgress.style.width = `${Math.min(100, Math.max(0, (player.totalProgress % track.length) / track.length) * 100)}%`;
-  el.position.textContent = `P${place}`;
+  const split = getSectorSplitReadout(race);
+  el.splitLabel.textContent = split.label;
+  el.splitValue.textContent = split.value;
+  el.splitValue.dataset.tone = split.tone;
+  el.position.textContent = String(place);
   el.positionSuffix.textContent = `/ ${totalLen}`;
   el.timer.textContent = formatClock(race.raceTime);
   el.bestLap.textContent = race.bestLap === null ? "BEST --:--.--" : `BEST ${formatClock(race.bestLap)}`;
@@ -120,7 +128,11 @@ export function updateHud(race, minimapCtx, soundEnabled) {
   }
   if (race.phase === "finished") {
     const won = race.finishPlace === 1;
-    el.finishTitle.textContent = won ? "FIRST TO THE LIGHT!" : `FINISHED P${race.finishPlace}`;
+    const pace = getRacePaceSummary(race);
+    const recordedSectors = getBestSectorTimes(race).filter((split) => split.recorded);
+    el.finishTitle.textContent = won ? "1ST / FINISH" : `FINISHED P${race.finishPlace}`;
+    el.finishSplitSummary.textContent = `${pace.bestSectors}/${pace.sectors} SECTOR PB`;
+    el.finishSplitSummary.title = recordedSectors.map((split) => `S${split.sector} ${split.text}`).join(" · ");
     el.finishPlace.textContent = `${String(race.finishPlace).padStart(2, "0")} / ${String(totalLen).padStart(2, "0")}`;
     el.finishTime.textContent = formatClock(race.finishTime);
     el.finishBest.textContent = race.bestLap ? formatClock(race.bestLap) : "--:--.--";

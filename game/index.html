@@ -33,6 +33,10 @@
           <small>LAP</small>
           <strong id="lapCounter">01<span> / 03</span></strong>
           <div class="mini-bar"><i id="lapProgress"></i></div>
+          <div class="lap-split" aria-live="polite">
+            <small id="splitLabel">SPLIT</small>
+            <strong id="splitValue" data-tone="neutral">--</strong>
+          </div>
         </div>
         <div class="stat-pill pos-pill">
           <small>POS</small>
@@ -72,7 +76,8 @@
       <section class="finish-banner is-hidden" id="finishBanner" aria-live="polite">
         <div class="finish-head">
           <span class="eyebrow">CHECKERED FLAG · LUMEN LOOP</span>
-          <h2 id="finishTitle">FIRST TO THE LIGHT!</h2>
+          <h2 id="finishTitle">1ST / FINISH</h2>
+          <small class="finish-splits" id="finishSplitSummary">0/3 SECTOR PB</small>
         </div>
         <div class="finish-metrics">
           <div><small>PLACE</small><strong id="finishPlace">01 / 08</strong></div>

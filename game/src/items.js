@@ -1,7 +1,8 @@
 // 道具拾取、翻盘权重发放、海浪地雷、追踪激流镖与单次旋转受击判定。
 
 import { ITEMS, PHYSICS, rollItemForPlace } from "./constants.js";
-import { playerPlace, pushAudio, showBanner, spawnBurst, standings, triggerSpinOut } from "./physics.js";
+import { playerPlace, standings, triggerSpinOut } from "./physics.js";
+import { pushAudio, showBanner, spawnBurst } from "./race-effects.js";
 import { track, wrapZ } from "./track.js";
 
 export function createItemState() {
@@ -102,7 +103,7 @@ function updatePrismPickups(race) {
       if (nearestDistance(kart.z, prism.z) > 220) continue;
       if (Math.abs(kart.x - prism.lane) > 0.36) continue;
       const place = order.findIndex((k) => k.id === kart.id) + 1;
-      const item = kart.player && kart.itemsCollected === 0 ? ITEMS.sunspark : rollItemForPlace(place);
+      const item = ITEMS[prism.itemId] || rollItemForPlace(place);
       kart.heldItem = item;
       kart.itemsCollected++;
       prism.readyAt = race.elapsed + 5.5;

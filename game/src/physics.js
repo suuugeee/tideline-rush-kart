@@ -4,6 +4,9 @@ import { DRIVER_LINEUP, PHYSICS, TRACK_CONFIG } from "./constants.js";
 import { clearTrackEffects, isOnShortcut, segmentAt, track, wrapZ } from "./track.js";
 import { updateItems } from "./items.js";
 import { updateRivals } from "./ai.js";
+import { updateDrift } from "./drift.js";
+import { createRaceTelemetry, updateRaceTelemetry } from "./race-telemetry.js";
+import { pushAudio, showBanner, spawnBurst } from "./race-effects.js";
 
 function makeKart(driver) {
   const startZ = track.length - 420 - driver.gridRow * 460;
@@ -41,7 +44,7 @@ function makeKart(driver) {
     heldItem: null,
     itemUses: 0,
     itemsCollected: 0,
-    aiSkill: 0.84 + Math.random() * 0.11,
+    aiSkill: 0.91 + Math.random() * 0.07,
     aiLaneTarget: driver.gridOffset,
     aiDecisionTimer: 0.5 + Math.random() * 1.4,
     aiWantsShortcut: Math.random() < 0.35,
@@ -73,9 +76,12 @@ export function createRace() {
     cameraShake: 0,
     finishPlace: null,
     finishTime: 0,
+    finishCelebrationTime: 0,
+    nextFinishBurst: 1.6,
     audioQueue: [],
     shortcutCount: 0,
     maxSpeedKmh: 0,
+    telemetry: createRaceTelemetry(),
   };
 }
 
@@ -94,17 +100,6 @@ export function playerPlace(race) {
 export function displayLap(race) {
   const player = playerKart(race);
   return Math.min(TRACK_CONFIG.lapsToWin, Math.max(1, Math.floor(player.totalProgress / track.length) + 1));
-}
-
-export function pushAudio(race, name) {
-  if (race.audioQueue.length < 8) race.audioQueue.push(name);
-}
-
-export function showBanner(race, text, sub = "", tone = "mint", duration = 1.4) {
-  race.bannerText = text;
-  race.bannerSub = sub;
-  race.bannerTone = tone;
-  race.bannerTimer = duration;
 }
 
 export function beginCountdown(race) {
@@ -142,6 +137,19 @@ export function triggerSpinOut(race, kart, sourceText = "") {
   kart.boostTimer = 0;
   kart.hopVel = 240;
   kart.speed *= 0.42;
+  race.particles.push({
+    kind: "impact-ring",
+    x: kart.x,
+    y: 68,
+    z: kart.z,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    age: 0,
+    life: 0.52,
+    color: "#fff1a6",
+    size: 31,
+  });
   spawnBurst(race, kart.x, kart.z, "#ff7b61", 16, 1.15);
   if (kart.player) {
     race.cameraShake = 0.32;
@@ -149,48 +157,6 @@ export function triggerSpinOut(race, kart, sourceText = "") {
   }
   pushAudio(race, "hit");
   return true;
-}
-
-export function spawnBurst(race, x, z, color, count = 10, scale = 1) {
-  for (let i = 0; i < count; i++) {
-    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-    const speed = (0.35 + Math.random() * 0.8) * scale;
-    race.particles.push({
-      kind: "spark",
-      x,
-      y: 90 + Math.random() * 55,
-      z,
-      vx: Math.cos(angle) * speed * 1.1,
-      vy: 120 + Math.random() * 240,
-      vz: Math.sin(angle) * speed * 180,
-      age: 0,
-      life: 0.42 + Math.random() * 0.36,
-      color,
-      size: 6 + Math.random() * 8,
-    });
-  }
-}
-
-function addSkidMark(seg, x, color) {
-  if (seg.skids.length >= 6) seg.skids.shift();
-  seg.skids.push({ x, color, life: 1 });
-}
-
-function spawnDriftSpark(race, kart, side) {
-  const tierColor = kart.driftTier >= 3 ? "#ff5c8f" : kart.driftTier === 2 ? "#ffd258" : "#6bf7ff";
-  race.particles.push({
-    kind: "drift",
-    x: kart.x + side * 0.14 + (Math.random() - 0.5) * 0.08,
-    y: 44 + Math.random() * 35,
-    z: kart.z - 55,
-    vx: side * (0.45 + Math.random() * 0.65),
-    vy: 150 + Math.random() * 190,
-    vz: -180 - Math.random() * 220,
-    age: 0,
-    life: 0.25 + Math.random() * 0.2,
-    color: tierColor,
-    size: 5 + kart.driftTier * 2.5,
-  });
 }
 
 function updateKartMotion(race, kart, input, dt) {
@@ -232,47 +198,7 @@ function updateKartMotion(race, kart, input, dt) {
   const steer = Math.max(-1, Math.min(1, input.steer));
   kart.steerInput = steer;
 
-  const wantsDrift = input.drift && kart.speed > 560 && !kart.offRoad;
-  if (wantsDrift && !kart.drifting && Math.abs(steer) > 0.1) {
-    kart.drifting = true;
-    kart.driftDir = Math.sign(steer);
-    kart.driftCharge = 0;
-    kart.driftTier = 0;
-    kart.hopVel = 190;
-    if (kart.player) pushAudio(race, "hop");
-  }
-
-  if (kart.drifting) {
-    if (!wantsDrift) {
-      if (kart.driftTier > 0) {
-        const bonus = PHYSICS.miniTurboBonus[kart.driftTier];
-        const duration = PHYSICS.miniTurboDuration[kart.driftTier];
-        kart.boostTimer = Math.max(kart.boostTimer, duration);
-        kart.boostPower = Math.max(kart.boostPower, bonus);
-        spawnBurst(race, kart.x, kart.z - 60, kart.driftTier >= 3 ? "#ff5c8f" : kart.driftTier === 2 ? "#ffd258" : "#6bf7ff", 9 + kart.driftTier * 3, 0.9);
-        if (kart.player) {
-          const labels = ["", "MINI-TURBO!", "SUPER DRIFT!", "ULTRA TIDAL BOOST!"];
-          showBanner(race, labels[kart.driftTier], "CLEAN EXIT", kart.driftTier >= 2 ? "gold" : "cyan", 1.1);
-          race.cameraShake = 0.08 + kart.driftTier * 0.05;
-          pushAudio(race, "boost");
-        }
-      }
-      kart.drifting = false;
-      kart.driftDir = 0;
-      kart.driftCharge = 0;
-      kart.driftTier = 0;
-    } else {
-      const tighten = steer * kart.driftDir > 0 ? 1.25 : 0.58;
-      kart.driftCharge = Math.min(1.8, kart.driftCharge + dt * tighten);
-      kart.driftTier = kart.driftCharge >= 1.25 ? 3 : kart.driftCharge >= 0.72 ? 2 : kart.driftCharge >= 0.30 ? 1 : 0;
-      if (Math.random() < dt * 28) {
-        spawnDriftSpark(race, kart, -kart.driftDir);
-        spawnDriftSpark(race, kart, kart.driftDir);
-      }
-      addSkidMark(seg, kart.x - 0.14, kart.driftTier >= 3 ? "rgba(255,92,143,0.45)" : "rgba(10,18,28,0.46)");
-      addSkidMark(seg, kart.x + 0.14, kart.driftTier >= 3 ? "rgba(255,92,143,0.45)" : "rgba(10,18,28,0.46)");
-    }
-  }
+  updateDrift(race, kart, input, dt);
 
   const targetDriftAngle = kart.drifting ? kart.driftDir * (0.28 + Math.abs(steer) * 0.14) : steer * 0.12;
   kart.driftAngle += (targetDriftAngle - kart.driftAngle) * Math.min(1, dt * 11);
@@ -488,12 +414,24 @@ export function updateRace(race, input, dt) {
   }
 
   if (race.phase === "finished") {
-    // 冲线后让主角和对手继续慢速滑过拱门并伴随彩带庆祝。
-    for (const kart of race.karts) {
-      const target = kart.player ? 520 : 460;
+    // 冠军冲线后压低车速，追兵汇入身后的庆祝编队。
+    race.finishCelebrationTime += step;
+    if (race.finishCelebrationTime >= race.nextFinishBurst) {
+      spawnFinishConfetti(race, playerKart(race));
+      race.nextFinishBurst += 1.6;
+    }
+
+    const winner = playerKart(race);
+    for (let index = 0; index < race.karts.length; index++) {
+      const kart = race.karts[index];
+      const targetGap = 1400 + index * 540;
+      const gap = winner.totalProgress - kart.totalProgress;
+      const target = kart.player ? 520 : gap > targetGap ? 3200 : 520;
       kart.speed += (target - kart.speed) * Math.min(1, step * 1.8);
       kart.x += (kart.player ? 0 : Math.sin(race.elapsed + kart.number.charCodeAt(0)) * 0.15) * step;
-      kart.z = wrapZ(kart.z + kart.speed * step);
+      const travel = kart.speed * step;
+      kart.z = wrapZ(kart.z + travel);
+      kart.totalProgress += travel;
       kart.boostTimer = Math.max(0, kart.boostTimer - step);
     }
     updateParticles(race, step);
@@ -505,6 +443,7 @@ export function updateRace(race, input, dt) {
   updateRivals(race, step, (rival, rivalInput) => updateKartMotion(race, rival, rivalInput, step));
   resolveKartCollisions(race);
   updateItems(race, step);
+  updateRaceTelemetry(race, track.length);
   updateLapClock(race);
   updateParticles(race, step);
 }
